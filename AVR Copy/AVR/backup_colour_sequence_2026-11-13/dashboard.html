@@ -1,0 +1,112 @@
+<!doctype html><title>AVR Dashboard</title>
+<style>
+ body{font:14px system-ui;margin:0;background:#fafafa;color:#111}
+ h2{background:#0094CE;color:#fff;margin:0;padding:8px 12px;font-size:15px}
+ .group{border:1px solid #ddd;background:#fff;margin:10px;padding:10px;border-radius:4px}
+ button{padding:6px 12px;margin:3px;border:0;border-radius:3px;background:#0094CE;color:#fff;cursor:pointer}
+ button.off{background:#333}
+ label{display:inline-block;margin:4px 8px 4px 0}
+ .val{font-weight:bold}
+ #cam{max-width:640px;transform:scaleX(-1)}
+ .led{display:inline-block;width:14px;height:14px;border-radius:50%;background:#888;vertical-align:middle}
+ table.map td input{width:34px;text-align:center}
+ .warn{color:#b00020;font-weight:bold}
+ button.green{background:#1e8e3e} button.blue{background:#1a5fd0} button.red{background:#d32f2f}
+ button.active{outline:3px solid #f4b400}
+ #banner{display:none;background:#b00020;color:#fff;padding:8px 12px;font-weight:bold}
+</style>
+<div id=banner></div>
+<h2>LED Demo</h2>
+<div class=group>
+ <button onclick="act('led_demo_purple')">Purple LED</button>
+ <button onclick="act('led_demo_teal')">Teal LED</button>
+ <button class=off onclick="act('led_demo_off')">LED Off</button>
+</div>
+
+<h2>Manual LED</h2>
+<div class=group>
+ <label><input type=checkbox onchange="act('flash_red',this.checked)"> Toggle Flash Red (Cop Car | Dog)</label><br>
+ <label><input type=checkbox onchange="act('flash_green',this.checked)"> Toggle Flash Green (Motorbike | Bird)</label><br>
+ <label><input type=checkbox onchange="act('flash_blue',this.checked)"> Toggle Flash Blue (Truck | Cat)</label><br>
+ <label><input type=checkbox onchange="act('flash_magenta',this.checked)"> Toggle AURA FARMING</label><br>
+ <label>LED Flash Period (ms)
+   <input type=range min=1 max=2000 step=20 value=100
+          oninput="p.textContent=this.value" onchange="act('flash_period',+this.value)"></label>
+ <span class=val id=p>100</span><br>
+ Current Manual Color Selected: <span class=val id=flash_current_color>red</span><br>
+ <button class=off onclick="act('flash_master_off')">Turn off LEDs</button>
+</div>
+
+<h2>Servo Control</h2>
+<div>
+ Drone link: <span class=val id=drone_link>-</span> <span class=warn id=drone_link_detail></span><br>
+ <span id=first_pick>
+  <button class=green onclick="act('drop_green')" title="Turn 30&deg; left and stay; left becomes the direction from now on">Green: 30&deg; left</button>
+  <button class=blue onclick="act('drop_blue')" title="Turn 30&deg; right and stay; right becomes the direction from now on">Blue: 30&deg; right</button>
+ </span>
+ <span id=next_pick style="display:none">
+  Next: <button id=next_btn onclick="act('drop_'+this.dataset.color)"></button>
+ </span>
+ <span id=colour_key style="display:inline-block;margin-left:12px;padding:4px 10px;border:1px solid #888;border-radius:4px;vertical-align:middle">
+  <b style="color:#d32f2f">Red-1</b> &nbsp; <b style="color:#1e8e3e">Green-2</b> &nbsp; <b style="color:#1a5fd0">Blue-3</b></span><br>
+ Funnel at: <span class=val id=funnel_color>-</span> &nbsp;
+ Servo angle: <span class=val id=servo_angle>0</span>&deg; <span class=val id=servo_motion>stopped</span><br>
+ <span class=warn id=servo_sync></span> <span class=warn id=servo_note></span><br>
+ <small>Settings:
+ <label title="Tick this if Green/Blue go the wrong way round (only matters before the first press)">
+   <input type=checkbox id=servo_flip onchange="act('servo_flip',this.checked)"> swap left/right</label></small>
+</div>
+<h2>Camera / April Tag / Servo</h2>
+<div class=group>
+ <label><input type=checkbox onchange="act('apriltag_enable',this.checked)"> Enable April Tag Scanning</label><br>
+ April Tag Detected: <span class=val id=apriltag_status>-</span><br>
+ <button onclick="act('servo_extend')">Servo Extend</button>
+ <button onclick="act('servo_retract')">Servo Retract</button>
+ <span>Servo Extension <span class=led id=servo_extended></span></span><br>
+ <img id=cam alt="camera feed"><br>
+ <small id=camera_stats>camera: -</small>
+</div>
+
+<h2>Telemetry</h2>
+<div class=group>
+ <span id=battery hidden>Voltage (V): <span class=val id=battery_voltage>-</span> &nbsp;
+   Flight Time Remaining: <span class=val id=battery_flight_time>-</span><br></span>
+ <h3 style="text-align:center">MAP</h3>
+ <p style="text-align:center">Enter r, g, or b</p>
+ <table class=map><tbody></tbody></table>
+ <button onclick="clearMap()">CLEAR</button>
+</div>
+
+<script>
+function banner(msg){const b=document.getElementById('banner');b.textContent=msg||'';b.style.display=msg?'block':'none';}
+// Served by the backend (port 1880) -> same origin. Opened any other way (file,
+// Live Server, preview) -> talk to the backend directly. Override with ?api=http://host:port
+const API=new URLSearchParams(location.search).get('api')||(typeof AVR_BACKEND==='string'?AVR_BACKEND:'http://127.0.0.1:1880');
+function act(a,v){fetch(API+'/action',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:a,value:v===undefined?null:v})})
+  .then(r=>{if(!r.ok)banner('Action "'+a+'" failed ('+r.status+'). Restart "py main.py" in AVR\\AVR\\backend and open http://127.0.0.1:1880/');})
+  .catch(()=>banner('Cannot reach the backend at '+(API||location.origin)+'. Is "py main.py" running in AVR\\AVR\\backend?'));}
+const es=new EventSource(API+'/events');
+es.onopen=()=>banner('');
+es.onerror=()=>banner('Lost connection to the backend at '+(API||location.origin)+' - is "py main.py" running in AVR\\AVR\\backend?');
+es.onmessage=e=>{const m=JSON.parse(e.data);
+ if(m.topic==='next_color'){const n=m.value;   // null = first press: show Green and Blue
+  document.getElementById('first_pick').style.display=n?'none':'';
+  document.getElementById('next_pick').style.display=n?'':'none';
+  if(n){const b=document.getElementById('next_btn');b.dataset.color=n.color;b.className=n.color;
+   b.textContent=n.color[0].toUpperCase()+n.color.slice(1)+': '+n.deg+'° '+n.side;}
+  return;}
+ if(m.topic==='servo_flip'){document.getElementById('servo_flip').checked=!!m.value;return;}
+ if(m.topic==='camera_frame'){document.getElementById('cam').src=m.value;return;}
+ if(m.topic==='servo_extended'){document.getElementById('servo_extended').style.background=m.value?'#008000':'#ff0000';return;}
+ if(m.topic==='flash_period'){document.getElementById('p').textContent=m.value;return;}
+ if(m.topic==='battery_voltage'||m.topic==='battery_flight_time'){document.getElementById('battery').hidden=false;}
+ const el=document.getElementById(m.topic); if(el) el.textContent=m.value;};
+// build the 6x7 map grid from RUDIMENTARY MAP
+const tb=document.querySelector('table.map tbody');
+for(let r=0;r<6;r++){const tr=document.createElement('tr');
+ for(let c=0;c<7;c++){const td=document.createElement('td');const i=document.createElement('input');
+  i.oninput=()=>{const v=i.value.toLowerCase();i.style.background={r:'red',g:'green',b:'blue'}[v]||'';};
+  td.appendChild(i);tr.appendChild(td);}tb.appendChild(tr);}
+function clearMap(){document.querySelectorAll('table.map input').forEach(i=>{i.value='';i.style.background='';});}
+</script>

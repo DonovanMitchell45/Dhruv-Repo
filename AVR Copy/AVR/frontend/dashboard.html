@@ -1,0 +1,147 @@
+<!doctype html><title>AVR Dashboard</title>
+<style>
+ body{font:14px system-ui;margin:0;background:#fafafa;color:#111}
+ h2{background:#0094CE;color:#fff;margin:0;padding:8px 12px;font-size:15px}
+ .group{border:1px solid #ddd;background:#fff;margin:10px;padding:10px;border-radius:4px}
+ button{padding:6px 12px;margin:3px;border:0;border-radius:3px;background:#0094CE;color:#fff;cursor:pointer}
+ button.off{background:#333}
+ label{display:inline-block;margin:4px 8px 4px 0}
+ .val{font-weight:bold}
+ #cam{max-width:640px;transform:scaleX(-1)}
+ .led{display:inline-block;width:14px;height:14px;border-radius:50%;background:#888;vertical-align:middle}
+ table.map td input{width:34px;text-align:center}
+ .warn{color:#b00020;font-weight:bold}
+ button.green{background:#1e8e3e} button.blue{background:#1a5fd0} button.red{background:#d32f2f}
+ button.active{outline:3px solid #f4b400}
+ #banner{display:none;background:#b00020;color:#fff;padding:8px 12px;font-weight:bold}
+</style>
+<div id=banner></div>
+<h2>LED Demo</h2>
+<div class=group>
+ <button onclick="act('led_demo_purple')">Purple LED</button>
+ <button onclick="act('led_demo_teal')">Teal LED</button>
+ <button class=off onclick="act('led_demo_off')">LED Off</button>
+</div>
+
+<h2>Manual LED</h2>
+<div class=group>
+ <label><input type=checkbox onchange="act('flash_red',this.checked)"> Toggle Flash Red (Cop Car | Dog)</label><br>
+ <label><input type=checkbox onchange="act('flash_green',this.checked)"> Toggle Flash Green (Motorbike | Bird)</label><br>
+ <label><input type=checkbox onchange="act('flash_blue',this.checked)"> Toggle Flash Blue (Truck | Cat)</label><br>
+ <label><input type=checkbox onchange="act('flash_magenta',this.checked)"> Toggle AURA FARMING</label><br>
+ <label>LED Flash Period (ms)
+   <input type=range min=1 max=2000 step=20 value=100
+          oninput="p.textContent=this.value" onchange="act('flash_period',+this.value)"></label>
+ <span class=val id=p>100</span><br>
+ Current Manual Color Selected: <span class=val id=flash_current_color>red</span><br>
+ <button class=off onclick="act('flash_master_off')">Turn off LEDs</button>
+</div>
+
+<h2>Servo Control</h2>
+<div>
+ Drone link: <span class=val id=drone_link>-</span> <span class=warn id=drone_link_detail></span><br>
+ Dropper:
+ <button id=mode_1 onclick="act('dropper_mode',1)" title="Green / Blue: out and back (the original funnel code)">Dropper 1</button>
+ <button id=mode_2 onclick="act('dropper_mode',2)" title="Colour sequence by timed spins: about 30&deg; first, then about 60&deg; steps the same way">Dropper 2</button>
+ <small>(Dropper 2 is for the 360&deg; continuous servo; switching sends nothing to the servo)</small><br>
+ <div id=dropper1>
+ <button class=green onclick="act('drop_green')" title="Turn left, hold the open time, come back">Green: <span class=deg_val>60</span>&deg; left and back</button>
+ <button class=blue onclick="act('drop_blue')" title="Turn right, hold the open time, come back">Blue: <span class=deg_val>60</span>&deg; right and back</button><br>
+ Move size:
+ <button id=deg_30 onclick="act('drop_deg',30)" title="Green and Blue move 30&deg; out and back">30&deg;</button>
+ <button id=deg_60 onclick="act('drop_deg',60)" title="Green and Blue move 60&deg; out and back">60&deg;</button>
+ &nbsp; Speed:
+ <button id=speed_auto onclick="act('drop_hold_auto')" title="Shortest open time the servo can follow (default)">Fastest</button>
+ <button id=speed_slow onclick="act('drop_hold_ms',300)" title="Stay open 300 ms">Slower (300 ms)</button>
+ </div>
+ <div id=dropper2 style="display:none">
+ <span id=first_pick>
+  <button class=green onclick="act('drop_green')" title="Spin about 30&deg; left and stop; left becomes the direction from now on">Green: 30&deg; left</button>
+  <button class=blue onclick="act('drop_blue')" title="Spin about 30&deg; right and stop; right becomes the direction from now on">Blue: 30&deg; right</button>
+ </span>
+ <span id=next_pick style="display:none">
+  Next: <button id=next_btn onclick="act('drop_'+this.dataset.color)"></button>
+ </span>
+ <span id=colour_key style="display:inline-block;margin-left:12px;padding:4px 10px;border:1px solid #888;border-radius:4px;vertical-align:middle">
+  <b style="color:#d32f2f">Red-1</b> &nbsp; <b style="color:#1e8e3e">Green-2</b> &nbsp; <b style="color:#1a5fd0">Blue-3</b></span><br>
+ Funnel at: <span class=val id=funnel_color>-</span>
+ </div>
+ <button onclick="act('servo_move')" title="Turn about 30&deg; from wherever the servo is now, stop, then cut its power (if a power-switch GPIO is set)">Move 30&deg; and stop</button>
+ <button class=off onclick="act('servo_stop')" title="Stop the servo immediately, whatever it is doing; cuts its power if a power-switch GPIO is set (AVR_SERVO_POWER_PIN)">STOP</button><br>
+ Servo angle: <span class=val id=servo_angle>0</span>&deg; <span class=val id=servo_motion>stopped</span><br>
+ <span class=warn id=servo_sync></span> <span class=warn id=servo_note></span><br>
+ Drone received: <span class=val id=servo_ack>- (no servo move yet)</span><br>
+ <small>Settings:
+ <label>open time <input type=range min=50 max=2000 step=10 value=170 id=drop_hold_slider
+          oninput="drop_hold_ms.textContent=this.value" onchange="act('drop_hold_ms',+this.value)">
+  <span class=val id=drop_hold_ms>170</span> ms</label>
+ <label title="Tick this if Green/Blue go the wrong way round">
+   <input type=checkbox id=servo_flip onchange="act('servo_flip',this.checked)"> swap left/right</label></small>
+</div>
+<h2>Camera / April Tag / Servo</h2>
+<div class=group>
+ <label><input type=checkbox onchange="act('apriltag_enable',this.checked)"> Enable April Tag Scanning</label><br>
+ April Tag Detected: <span class=val id=apriltag_status>-</span><br>
+ <button onclick="act('servo_extend')">Servo Extend</button>
+ <button onclick="act('servo_retract')">Servo Retract</button>
+ <span>Servo Extension <span class=led id=servo_extended></span></span><br>
+ <button onclick="act('tui_capture')">Capture photo</button><br>
+ <img id=cam alt="camera feed"><br>
+ <img id=freeze alt="freeze frame" hidden style="max-width:640px;display:block;margin-top:6px"><br>
+ <small id=camera_stats>camera: -</small>
+</div>
+
+<h2>Telemetry</h2>
+<div class=group>
+ <span id=battery hidden>Voltage (V): <span class=val id=battery_voltage>-</span> &nbsp;
+   Flight Time Remaining: <span class=val id=battery_flight_time>-</span><br></span>
+ <h3 style="text-align:center">MAP</h3>
+ <p style="text-align:center">Enter r, g, or b</p>
+ <table class=map><tbody></tbody></table>
+ <button onclick="clearMap()">CLEAR</button>
+</div>
+
+<script>
+function banner(msg){const b=document.getElementById('banner');b.textContent=msg||'';b.style.display=msg?'block':'none';}
+// Served by the backend (port 1880) -> same origin. Opened any other way (file,
+// Live Server, preview) -> talk to the backend directly. Override with ?api=http://host:port
+const API=new URLSearchParams(location.search).get('api')||(typeof AVR_BACKEND==='string'?AVR_BACKEND:'http://127.0.0.1:1880');
+function act(a,v){fetch(API+'/action',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:a,value:v===undefined?null:v})})
+  .then(r=>{if(!r.ok)banner('Action "'+a+'" failed ('+r.status+'). Restart "py main.py" in AVR\\AVR\\backend and open http://127.0.0.1:1880/');})
+  .catch(()=>banner('Cannot reach the backend at '+(API||location.origin)+'. Is "py main.py" running in AVR\\AVR\\backend?'));}
+const es=new EventSource(API+'/events');
+es.onopen=()=>banner('');
+es.onerror=()=>banner('Lost connection to the backend at '+(API||location.origin)+' - is "py main.py" running in AVR\\AVR\\backend?');
+es.onmessage=e=>{const m=JSON.parse(e.data);
+ if(m.topic==='drop_hold_ms'){document.getElementById('drop_hold_slider').value=m.value;}
+ if(m.topic==='drop_deg'){document.querySelectorAll('.deg_val').forEach(e=>e.textContent=m.value);
+  document.getElementById('deg_30').classList.toggle('active',m.value==30);
+  document.getElementById('deg_60').classList.toggle('active',m.value==60);return;}
+ if(m.topic==='drop_hold_auto'){document.getElementById('speed_auto').classList.toggle('active',!!m.value);return;}
+ if(m.topic==='dropper_mode'){const two=m.value==2;
+  document.getElementById('dropper1').style.display=two?'none':'';
+  document.getElementById('dropper2').style.display=two?'':'none';
+  document.getElementById('mode_1').classList.toggle('active',!two);
+  document.getElementById('mode_2').classList.toggle('active',two);return;}
+ if(m.topic==='next_color'){const n=m.value;   // Dropper 2. null = first press: show Green and Blue
+  document.getElementById('first_pick').style.display=n?'none':'';
+  document.getElementById('next_pick').style.display=n?'':'none';
+  if(n){const b=document.getElementById('next_btn');b.dataset.color=n.color;b.className=n.color;
+   b.textContent=n.color[0].toUpperCase()+n.color.slice(1)+': '+n.deg+'° '+n.side;}
+  return;}
+ if(m.topic==='servo_flip'){document.getElementById('servo_flip').checked=!!m.value;return;}
+ if(m.topic==='camera_freeze'){const f=document.getElementById('freeze');f.hidden=false;f.src=m.value;return;}
+ if(m.topic==='camera_frame'){document.getElementById('cam').src=m.value;return;}
+ if(m.topic==='servo_extended'){document.getElementById('servo_extended').style.background=m.value?'#008000':'#ff0000';return;}
+ if(m.topic==='flash_period'){document.getElementById('p').textContent=m.value;return;}
+ if(m.topic==='battery_voltage'||m.topic==='battery_flight_time'){document.getElementById('battery').hidden=false;}
+ const el=document.getElementById(m.topic); if(el) el.textContent=m.value;};
+// build the 6x7 map grid from RUDIMENTARY MAP
+const tb=document.querySelector('table.map tbody');
+for(let r=0;r<6;r++){const tr=document.createElement('tr');
+ for(let c=0;c<7;c++){const td=document.createElement('td');const i=document.createElement('input');
+  i.oninput=()=>{const v=i.value.toLowerCase();i.style.background={r:'red',g:'green',b:'blue'}[v]||'';};
+  td.appendChild(i);tr.appendChild(td);}tb.appendChild(tr);}
+function clearMap(){document.querySelectorAll('table.map input').forEach(i=>{i.value='';i.style.background='';});}
+</script>

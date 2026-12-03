@@ -1,0 +1,25 @@
+# systemd unit that starts the Ball Dropper when the Raspberry Pi boots.
+# Do not edit the @...@ placeholders by hand: install_autostart.sh fills them in.
+[Unit]
+Description=AVR Ball Dropper (SWC up/down = turn barrel 60 degrees left/right)
+# Wait for the network stack; rosbridge/DEXI may come up later, which is fine
+# because the program keeps retrying its connection until it appears.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Account that runs it (needs permission to use the GPIO pins when in gpio mode).
+User=@USER@
+WorkingDirectory=@DIR@
+# Address of rosbridge, same variable the rest of AVR uses.
+Environment=ROS2_WEBSOCKET_URL=@ROS_URL@
+# Show log lines immediately in `journalctl -u ball-dropper`.
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@PYTHON@ @DIR@/run_ball_dropper.py
+# If it ever crashes or exits, start it again 5 seconds later.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

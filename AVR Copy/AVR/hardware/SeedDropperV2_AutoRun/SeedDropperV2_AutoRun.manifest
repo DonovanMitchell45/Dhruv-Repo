@@ -1,0 +1,11 @@
+{
+	"autodeskProduct": "Fusion",
+	"type": "addin",
+	"author": "AVR team",
+	"description": {
+		"": "Builds Seed Dropper V2 by itself the first time a design named 'Seed Dropper' is opened, then saves it"
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true,
+	"runOnStartup": true
+}

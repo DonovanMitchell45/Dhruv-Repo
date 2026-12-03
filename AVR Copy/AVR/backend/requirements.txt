@@ -1,0 +1,6 @@
+flask>=3.0
+roslibpy>=1.7
+opencv-contrib-python>=4.8  # April tag detection on the laptop (cv2.aruco); without it the drone's own tag feed is used
+numpy>=1.24
+# optional, only with AVR_LOCAL_HW=1 on a Raspberry Pi:
+#   gpiozero, lgpio, rpi_ws281x, adafruit-circuitpython-neopixel

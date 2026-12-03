@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion",
+	"type": "script",
+	"author": "AVR team",
+	"description": {
+		"": "Builds Seed Dropper V2 (pocket rotor, 180 degree servo, M3) and exports STL + STEP"
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}
